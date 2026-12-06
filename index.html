@@ -1,62 +1,106 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>回到决策时 · 投资决策复盘</title>
-<style>*{box-sizing:border-box}body{max-width:900px;margin:auto;padding:32px 18px;background:#f5f4ee;color:#18372f;font:16px/1.65 system-ui}header{border-bottom:2px solid #275649}h1{font: bold 42px serif;margin:.25em 0}section,article{padding:18px;border-radius:12px;background:#fffefa;margin:14px 0;border:1px solid #ced8cf}article{background:#f6f8f4}button,summary{cursor:pointer}button{font:inherit;padding:8px 14px;border:1px solid #306653;border-radius:8px;background:#205740;color:white;margin:6px 8px 6px 0}button:disabled{opacity:.55}textarea{width:100%;font:inherit;padding:8px}small,footer{color:#53665d}details{margin:7px 0}hr{border:0;border-top:2px dashed #976529}p{white-space:pre-wrap}.tag{font-weight:bold;color:#704911}output{display:block}</style>
-<style>input,select{font:inherit;padding:6px;width:100%}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}label{display:block;margin:.4em 0}input[type=checkbox]{width:auto}output{white-space:pre-line}</style>
-<header><small>历史投资决策复盘</small><h1>回到决策时</h1><p>先看当时掌握的证据，再揭晓结果。AI 对照你的理由与原始记录，提出可纠正的解释和下次检查问题。</p>
-<button id="load">体验交付预期案例</button><button id="new">录入一笔决策</button><button id="compare">体验盈利对照案例</button><output id="status" role="status"></output></header>
-<section id="editor" hidden><h2>录入已完成的交易</h2><p id="caseHint"></p><output id="carry"></output>
-<form id="tradeForm"><div class="fields">
-<label>股票代码<input name="symbol" placeholder="600519.SH" maxlength="9" required></label>
-<label>股数<input name="quantity" type="number" min="1" max="99999999" step="1" required></label>
-<label>买入时间（北京时间）<input name="entry" type="datetime-local" required></label>
-<label>买入价格（元/股）<input name="buy" type="number" min=".0001" step=".0001" required></label>
-<label>卖出时间（北京时间）<input name="exit" type="datetime-local" required></label>
-<label>卖出价格（元/股）<input name="sell" type="number" min=".0001" step=".0001" required></label></div>
-<label>回忆当时为什么买入<textarea name="note" maxlength="1500" required></textarea></label>
-<p>此处记为事后回忆。请仅填匿名信息。扶摇收到代码和查询日期；生成解读时，Gemini 会收到补记与当前阶段证据。</p>
-<label><input type="checkbox" id="simulate">演示行情接口失败</label><button>查看买入时证据</button></form></section>
-<main hidden id="work"><section><h2>决策时间线</h2><div id="timeline"></div><button id="toggle">查看事后信息</button></section>
-<section><h2>复盘时补充的想法</h2><p>交易前笔记已保留在时间线上。此处的补记以当前时间记录，只供回顾。</p><div id="prior"></div><textarea id="reason" rows="3" maxlength="1500" placeholder="可直接粘贴想核对的想法，或使用示例"></textarea><button id="review">分析买入时的依据</button><output id="stamp"></output></section>
-<section id="report" hidden><h2>复盘结果</h2><div id="facts"></div><div id="analysis" aria-live="polite"></div><h3>下次决策前的检查项</h3><textarea id="lesson" rows="2"></textarea><button id="save">保存到下次检查清单</button><output id="notice"></output></section></main>
-<footer>仅用于历史决策学习。首个示例的模拟记录区间为 2025 年 3 月 7–24 日，北京时间。价格单位为人民币元/股，行情为未复权收盘价，单次往返收益不计费用、税费及分红。财务数据缺失；个股行情和公司公告为示例；上证指数历史日线单独来自扶摇。</footer>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>回到决策时 · 交易复盘</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f6f5f0;color:#19372e;font:16px/1.65 system-ui,sans-serif}main,header{width:min(100% - 36px,760px);margin:auto}header{padding:20px 0;border-bottom:1px solid #ccd5cc;display:flex;align-items:center;justify-content:space-between}main{padding:30px 0 70px}h1,h2,h3,p{margin:0 0 .7em}h1{font:600 clamp(32px,6vw,46px)/1.25 Georgia,serif}h3{font-size:18px}section,article,fieldset{background:#fffefa;border:1px solid #d6ded5;border-radius:14px;padding:clamp(16px,4vw,30px);margin:16px 0}section section,article article{padding:16px}fieldset{margin:12px 0}legend{font-weight:650}button,input,textarea{font:inherit}button{cursor:pointer;border:1px solid #245945;border-radius:8px;background:#245945;color:white;padding:9px 14px;margin:3px 5px 3px 0}button.secondary{background:transparent;color:#245945}button.link{background:none;color:#245945;border:0;text-decoration:underline;padding:4px}button:disabled{opacity:.55}label{display:block;margin-bottom:9px}input,textarea{display:block;width:100%;padding:9px;border:1px solid #aebcb1;border-radius:6px;background:white;color:inherit}input[type=checkbox]{display:inline;width:auto}textarea{min-height:80px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}summary{cursor:pointer;color:#245945}details{margin:9px 0}small,.muted{color:#516459}output{display:block;white-space:pre-line}blockquote{border-left:3px solid #8daa94;margin:12px 0;padding-left:14px}ol{padding-left:1.4em}li{margin-bottom:10px}.source{font-size:.85em;padding:1px 6px}#status:not(:empty){margin-top:14px}.step{font-size:14px;font-weight:650;color:#526a5b}
+</style></head><body>
+<header><strong>回到决策时</strong><button id="homeBtn" class="link" hidden>回到首页</button></header>
+<main><div id="home"><h1>回看一笔交易</h1><p>当初为什么买？后来是什么让你卖了？把两次决定放在一起看，给下次的自己留个提醒。</p>
+<button id="new">复盘我的交易</button><section><h2>先用一笔示例试试</h2><p>一位投资者看到公司开始交货，觉得收入可能会增长。假如回到买入那天，你能从公告里确认什么？</p><button id="load" class="secondary">从这笔交易开始</button>
+<details><summary>换个例子：听到订单消息后买入</summary><p>这笔模拟交易的买入理由来自转述。看看后来的成交结果，能不能验证这条消息。</p><button id="compare" class="secondary">看这个例子</button></details></section></div>
+<div id="editor" hidden><h1>你想复盘哪笔交易？</h1><p>选一笔已经全部卖出的股票，照着成交记录填就好。时间按北京时间。</p><output id="carry"></output>
+<form id="form"><fieldset><legend>买了什么</legend><div class="fields"><label>股票代码<input name="symbol" placeholder="如 600519.SH" maxlength="9" required></label><label>成交股数<input name="quantity" type="number" min="1" max="99999999" step="1" required></label></div></fieldset>
+<fieldset><legend>买入</legend><div class="fields"><label>哪天、几点买的<input name="entry" type="datetime-local" required></label><label>每股买入价（元）<input name="buy" type="number" min=".0001" step=".0001" required></label></div><label>当初为什么买？<textarea name="note" placeholder="可以写你当时看到的消息，也可以写「记不清了」。" maxlength="1500" required></textarea></label><small>这里填的是你今天的回忆，我们会和当时留下的记录分开显示。</small></fieldset>
+<fieldset><legend>卖出</legend><div class="fields"><label>哪天、几点卖的<input name="exit" type="datetime-local" required></label><label>每股卖出价（元）<input name="sell" type="number" min=".0001" step=".0001" required></label></div></fieldset>
+<details><summary>行情来源与故障演示</summary><p>扶摇按股票代码和日期提供日线。没有行情时，仍可以核对你填写的成交记录。</p><label><input type="checkbox" id="simulate">试试看：没有行情时怎么复盘</label></details><button>开始复盘</button></form></div>
+<div id="journey" hidden><p id="progress" class="step"></p><h1 id="heading"></h1><p id="caseName" class="muted"></p>
+<section id="entry"><h2>当时为什么买？</h2><blockquote id="original"></blockquote><small id="origin"></small><h3>买入那天能看到什么</h3><div id="before"></div><details><summary>我想补充一点</summary><label>今天回头看，你还想核对什么？<textarea id="extra" maxlength="1500"></textarea></label></details>
+<button id="entryAI" class="secondary">让 AI 帮我看看当时的理由</button><div id="entryAnswer" aria-live="polite"></div><hr><button id="next">看看后来发生了什么 →</button></section>
+<section id="outcome" hidden><h2>买入以后发生了什么？</h2><div id="after"></div><h3 id="result"></h3><p id="formula"></p><p id="unknown"></p>
+<button id="outcomeAI" class="secondary">让 AI 对照原来的想法</button><div id="outcomeAnswer" aria-live="polite"></div><hr><button id="learn">写下给自己的提醒 →</button><button id="backEntry" class="link">回看买入那天</button></section>
+<section id="learning" hidden><h2>下次买卖前，你想先问自己什么？</h2><p>留下一句你会真的用到的话。以后再录入交易时，会先看到它。</p><label>给自己的提醒<textarea id="lesson" maxlength="1500"></textarea></label><button id="save">保存提醒</button><button id="backOutcome" class="link">回看交易结果</button><output id="notice" role="status"></output><button id="again" class="secondary" hidden>复盘另一笔交易</button></section>
+<details><summary>看行情来源与数据说明</summary><p id="market"></p><p>日线按北京时间收盘后可知。点击 AI 按钮时，会把本阶段的记录和你的补充发给 Gemini。请只填写匿名信息。</p></details></div>
+<output id="status" role="status"></output></main>
 <script>
-const $=id=>document.getElementById(id);
-let data, decision=null, later=false;
-function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
-function details(parent,summary,text){const d=node('details','');d.append(node('summary',summary),node('p',text));parent.append(d)}
-function date(s){return s.slice(5,16).replace('T',' ')}
-function evidence(parent,r){details(parent,r.id+' · '+r.available_at.replace('T',' ')+' · '+r.source,r.raw+'\n来源：'+(r.status==='示例'?'构造案例 / ':'')+r.source+'；'+r.unit+'；'+r.basis)}
-function timeline(){const t=$('timeline');t.replaceChildren(node('strong','当时可知'));let divided=false;
- for(const r of data.records.filter(r=>!r.id.startsWith("M"))){if(r.available_at>data.entry){if(!later)continue;if(!divided){t.append(node('hr',''),node('strong','事后信息 · 买入后才可知'));divided=true}} evidence(t,r)}
- if(!divided)t.append(node('hr',''));t.prepend(node('p','买入决策时点 · '+data.entry.replace('T',' ')));
- const bars=data.records.filter(r=>r.id.startsWith('M') && (later || r.available_at<=data.entry));
- if(bars.length){const group=node('details','');group.append(node('summary',decision?'查看同期个股日 K 线':'查看同期市场表现 · 上证指数'));for(const bar of bars)evidence(group,bar);t.append(group)}
- $('toggle').textContent=later?'回到买入时':'查看事后信息'}
-function restore(){try{return localStorage.getItem('review-check-v2')||''}catch{return ''}}
-function prior(){const value=restore();$('prior').textContent=value?'此前保存的检查项 · '+value:''}
-function savedItems(){try{const a=JSON.parse(localStorage.getItem('review-checks')||'[]');return [...new Set([restore(),...a].filter(Boolean))]}catch{return []}}
-function showPrior(){const items=savedItems();const text=items.length?'此前保存的决策检查项\n'+items.map(x=>'• '+x).join('\n'):'';$('carry').textContent=text;$('prior').textContent=text}
-function lock(value){for(const id of ['load','new','compare'])$(id).disabled=value}
-function prepare(){later=false;$('work').hidden=true;$('report').hidden=true;$('notice').textContent='';$('stamp').textContent='';$('status').textContent='';$('review').textContent='分析买入时的依据';$('analysis').replaceChildren();showPrior()}
-function openEditor(compare){prepare();decision=null;$('editor').hidden=false;const f=$('tradeForm');f.reset();
- $('caseHint').textContent=compare?'构造对照：这笔交易账面盈利，但买入理由只有未经核实的转述。成交价为教学假设，行情单独取自扶摇。':'录入一笔单次买入、一次全部卖出的历史交易。';
- if(compare){const sample={symbol:'000001.SZ',quantity:'100',entry:'2025-03-10T10:00',exit:'2025-03-24T10:00',buy:'11',sell:'11.55',note:'教学案例：我听说公司将公布大订单，买入时没有找到公告，也没有写下验证计划。'};for(const [k,v] of Object.entries(sample))f.elements.namedItem(k).value=v}}
-$('new').onclick=()=>openEditor(false);$('compare').onclick=()=>openEditor(true);
-function ready(reason){$('editor').hidden=true;$('work').hidden=false;$('status').textContent=data.market_status;$('reason').value=reason;timeline();showPrior()}
-$('load').onclick=async()=>{prepare();lock(true);$('editor').hidden=true;decision=null;$('status').textContent='正在加载示例与扶摇行情…';try{const r=await fetch('/api/case');if(!r.ok)throw Error();data=await r.json();ready('我想核对，新产品交付能否支持收入增长的判断。')}catch{$('status').textContent='示例接口暂不可用，请稍后重试。'}finally{lock(false)}};
-$('tradeForm').onsubmit=async e=>{e.preventDefault();const f=e.target;const candidate=Object.fromEntries(new FormData(f));candidate.simulate_failure=$('simulate').checked;lock(true);const submit=f.querySelector('button');submit.disabled=true;$('status').textContent='正在核对交易并读取扶摇日线…';try{const r=await fetch('/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(candidate)});const v=await r.json();if(!r.ok)throw Error(v.error);decision=candidate;data=v;ready(candidate.note)}catch(err){$('status').textContent=err.message}finally{lock(false);submit.disabled=false}};
-$('toggle').onclick=()=>{later=!later;timeline();$('report').hidden=true;$('review').textContent=later?'分析事后变化':'分析买入时的依据'};
-function appendSnapshot(text){const at=new Date().toISOString();try{const rows=JSON.parse(localStorage.getItem('review-notes-v2')||'[]');rows.push({at,text});localStorage.setItem('review-notes-v2',JSON.stringify(rows.slice(-100)));return '补记已存于本机 · '+new Date(at).toLocaleString()}catch{return '补记仅本次有效 · '+at}}
-$('review').onclick=async()=>{const reason=$('reason').value.trim();if(!reason){$('stamp').textContent='请补充希望核对的内容。';return}
- $('stamp').textContent=appendSnapshot(reason);$('review').disabled=true;$('reason').disabled=true;$('toggle').disabled=true;lock(true);timeline();$('report').hidden=false;$('analysis').replaceChildren();$('facts').replaceChildren();$('lesson').value='下次决策前，我将用哪项可核对的数据验证预期？';
- if(later && decision){details($('facts'),'成交结果 · '+data.pct+'（'+data.pnl+' 元）',data.formula+' 来源：E02、E04。');}
- if(later && !decision){details($('facts'),'成交结果 · −6%（−600 元）','E02 买入100股，单价100元；E04 卖出100股，单价94元。盈亏=(94−100)×100；不计税费及分红。');}
- details($('facts'),'不确定因素 · 经营假设仍待核实',decision?'未接入该标的公告与财务数据。用户回忆和成交盈亏均不能验证经营假设。':'公告没有披露订单金额；当前证据不足以确认收入改善。');
- try{const phase=later?'outcome':'entry';const title=later?'事后变化与决策过程':'买入时的依据与缺口';{
- const a=node('article','');a.append(node('h3',title));$('analysis').append(a);const msg=node('p','正在分析此阶段证据…');a.append(msg);
- try{const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(decision?{phase,reason,decision}:{phase,reason}),signal:AbortSignal.timeout(65000)});const v=await response.json();if(!response.ok)throw Error(v.error||'接口异常');
- if(!Array.isArray(v.sources)||!v.sources.length)throw Error('缺少可核对的证据');msg.textContent='行为与依据 · AI 推断，待你确认\n'+v.interpretation;const sourceMap=new Map(v.sources.map(r=>[r.id,r]));msg.replaceChildren(node('strong','AI 推断 · 待确认 '));for(const part of v.interpretation.split(/(\[[A-Z]\d+\])/)){const source=sourceMap.get(part.slice(1,-1));if(source && part.startsWith('[')){const btn=node('button',part);btn.type='button';btn.onclick=()=>{const target=[...a.querySelectorAll('details')].find(d=>d.querySelector('summary').textContent.startsWith(source.id+' ·'));if(target){target.open=true;target.scrollIntoView({block:'nearest'})}};msg.append(btn)}else{msg.append(document.createTextNode(part))}}for(const r of v.sources)evidence(a,r);a.append(node('p','追问 · '+v.question));$('lesson').value=v.question;
- const b=node('button','不同意，补充我的解释');a.append(b);b.onclick=()=>{b.disabled=true;const input=node('textarea','');input.placeholder='写下你的修正';const ok=node('button','确认修正');a.append(input,ok);ok.onclick=()=>{if(!input.value.trim())return;const text=input.value.trim();a.append(node('p','用户修正 · '+text),node('small',appendSnapshot('修正「'+v.interpretation+'」：'+text)));input.remove();ok.remove()}};
- }catch(e){msg.textContent='本阶段解读未生成 · '+e.message}}}
- finally{lock(false);$('review').disabled=false;$('reason').disabled=false;$('toggle').disabled=false}};
-$('save').onclick=()=>{const value=$('lesson').value.trim();if(!value)return;try{localStorage.setItem('review-checks',JSON.stringify([...new Set([...savedItems(),value])]));localStorage.setItem('review-check-v2',value);$('notice').textContent='已保存，新建决策时会自动带出。';showPrior()}catch{$('notice').textContent='浏览器未允许保存。'}};
-</script></html>
+const $ = id => document.getElementById(id);
+const sample = {symbol:'000001.SZ',quantity:'100',entry:'2025-03-10T10:00',exit:'2025-03-24T10:00',buy:'11',sell:'11.55',note:'我听说公司要公布大订单，但当时没找到公告，也没想好怎么验证。'};
+let data, trade, kind, question;
+function element(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function screen(id){for(const name of ['home','editor','journey'])$(name).hidden=name!==id;$('homeBtn').hidden=id==='home';$('status').textContent='';window.scrollTo(0,0)}
+function reminders(){try{return [...new Set([...(JSON.parse(localStorage.getItem('review-checks')||'[]')),localStorage.getItem('review-check-v2')].filter(Boolean))]}catch{return []}}
+function edit(){screen('editor');$('form').reset();const items=reminders();$('carry').textContent=items.length?'上次你给自己的提醒\n'+items.map(s=>'• '+s).join('\n'):''}
+$('new').onclick=$('again').onclick=edit;$('homeBtn').onclick=()=>screen('home');
+function lock(busy){document.querySelectorAll('button').forEach(b=>b.disabled=busy)}
+function row(parent,r){
+ const d=element('details','');d.id=parent.id+'-'+r.id;
+ d.append(element('summary',r.available_at.slice(5,16).replace('T',' ')+' · '+r.source),element('p',r.raw),element('small',r.id+' · '+r.available_at+' · '+r.unit+' · '+r.basis));parent.append(d);return d
+}
+function timeline(parent,records){
+ parent.replaceChildren();const events=records.filter(r=>!r.id.startsWith('M'));
+ for(const r of events){const d=row(parent,r);if(!['N01','E02','E04'].includes(r.id))d.open=true}
+ const bars=records.filter(r=>r.id.startsWith('M'));if(bars.length){const group=element('details','');group.id=parent.id+'-market';group.append(element('summary','展开同期行情（'+bars.length+' 条）'));bars.forEach(r=>row(group,r));parent.append(group)}
+}
+function step(id){
+ for(const name of ['entry','outcome','learning'])$(name).hidden=name!==id;
+ const titles={entry:['1 / 3','回到买入那天'],outcome:['2 / 3','再看后来的变化'],learning:['3 / 3','给下次留个提醒']};
+ [$('progress').textContent,$('heading').textContent]=titles[id];window.scrollTo(0,0)
+}
+// The fixed teaching case can be read even while the app server is unavailable.
+const teachingCase = {"records": [{"id": "E01", "available_at": "2025-03-07T18:00:00+08:00", "source": "公司公告", "raw": "首批客户开始收货，数量和金额未披露。", "unit": "公告原文", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "N01", "available_at": "2025-03-10T09:45:00+08:00", "source": "买入前笔记", "raw": "我看过交付公告。预计收入可能增长，计划观察到4月10日，关注订单金额。若交付推迟则重新评估。", "unit": "模拟笔记原文", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "E02", "available_at": "2025-03-10T10:00:00+08:00", "source": "买入成交", "raw": "以100元/股买入100股。", "unit": "人民币元/股、股", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "E03", "available_at": "2025-03-18T18:00:00+08:00", "source": "公司公告", "raw": "首批客户交付按计划进行，销售金额尚未披露。", "unit": "公告原文", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "P01", "available_at": "2025-03-21T15:00:00+08:00", "source": "日行情", "raw": "收盘价95元/股。", "unit": "人民币元/股，未复权", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "N02", "available_at": "2025-03-24T09:50:00+08:00", "source": "卖出前笔记", "raw": "担心亏损继续扩大；是否改变了经营判断，我说不清。", "unit": "模拟笔记原文", "status": "示例", "basis": "模拟原始记录；北京时间"}, {"id": "E04", "available_at": "2025-03-24T10:00:00+08:00", "source": "卖出成交", "raw": "以94元/股卖出100股。", "unit": "人民币元/股、股", "status": "示例", "basis": "模拟原始记录；北京时间"}], "entry": "2025-03-10T10:00:00+08:00", "exit": "2025-03-24T10:00:00+08:00"};
+async function api(path, options={}, retry=false){
+ let message='暂时连不上服务';
+ for(let attempt=0;attempt<(retry?2:1);attempt++){
+  let response;
+  try{response=await fetch(path,{...options,signal:AbortSignal.timeout(options.method==='POST' && path==='/api/review'?65000:25000)})}catch{response=null}
+  if(response){
+   let value;
+   try{value=await response.json()}catch{}
+   if(value && typeof value==='object' && !Array.isArray(value)){
+    if(response.ok)return value;
+    if(response.status<500 || !retry || attempt===1)throw Error(value.error||'服务返回 HTTP '+response.status);
+   }
+   message='服务没有返回完整的数据（HTTP '+response.status+'）';
+   if(response.status===404)throw Error('这个地址没有交易接口，请从正式产品首页打开');
+  }
+  if(retry && attempt===0){$('status').textContent='服务还没返回交易记录，正在重试一次…';await new Promise(resolve=>setTimeout(resolve,1200))}
+ }
+ throw Error(message)
+}
+async function start(mode,form){
+ lock(true);$('status').textContent='正在读取交易记录和历史行情…';
+ try{let v;try{
+ v=await api(form?'/api/decision':'/api/case',form?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)}:{},true);
+ if(!Array.isArray(v.records)||!v.entry||!v.exit)throw Error('交易数据不完整');
+ }catch(err){if(form)throw err;v={...teachingCase,market_status:'行情不可用。当前展示内置教学记录；服务恢复后可使用在线行情和 AI。'}}
+ data=v;trade=form;kind=mode;question='';screen('journey');step('entry');
+ $('caseName').textContent=mode==='default'?'教学示例 · 公司开始交货后买入':mode==='compare'?'教学示例 · 听到订单消息后买入（成交为模拟）':'我的交易 · '+form.symbol;
+ const note=v.records.find(r=>r.id==='N01');$('original').textContent=form?form.note:note.raw;$('origin').textContent=form?'复盘时回忆的买入理由':'买入前留下的笔记 · '+note.available_at.slice(0,16).replace('T',' ');
+ timeline($('before'),v.records.filter(r=>r.available_at<=v.entry));timeline($('after'),v.records.filter(r=>r.available_at>v.entry && r.available_at<=v.exit));
+ $('result').textContent='这笔交易的结果：'+(form?v.pct+'（'+v.pnl+' 元）':'−6%（亏损 600 元）');
+ $('formula').textContent=form?v.formula:'（卖出价 94 元 − 买入价 100 元）× 100 股，不计税费和分红。';
+ $('unknown').textContent=mode==='default'?'后来公司确认交付按计划进行，但仍没披露销售金额。我们知道这笔交易亏了钱，收入有没有增长，还得看后面的财务数据。':mode==='compare'?'这笔模拟交易赚了钱。现有记录里没有订单公告，传闻是否属实仍待核对。':'成交记录能算出盈亏。这里没有公司的公告和财务数据，暂时无法核实经营情况。';
+ $('market').textContent=v.market_status;if(/失败|不可用/.test(v.market_status))$('status').textContent=v.market_status;
+ for(const id of ['entryAnswer','outcomeAnswer','notice','lesson','extra']){if($(id).matches('textarea'))$(id).value='';else $(id).replaceChildren()}
+ $('again').hidden=true;
+ }catch(err){$('status').textContent='没能打开这笔交易。'+err.message+'。'}finally{lock(false)}
+}
+$('load').onclick=()=>start('default',null);$('compare').onclick=()=>start('compare',sample);
+$('form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.simulate_failure=$('simulate').checked;start('personal',f)};
+$('next').onclick=()=>step('outcome');$('backEntry').onclick=()=>step('entry');$('backOutcome').onclick=()=>step('outcome');
+$('learn').onclick=()=>{if(!$('lesson').value)$('lesson').value=question||(kind==='default'?'下次准备提前卖出时，先看看原来关注的订单金额有没有新消息。':kind==='compare'?'下次听到订单消息，先找一找有没有公司公告。':'下次买入前，我能写下一条可以验证的理由吗？');step('learning')};
+function storeNote(text){try{const history=JSON.parse(localStorage.getItem('review-notes-v2')||'[]');history.push({at:new Date().toISOString(),text});localStorage.setItem('review-notes-v2',JSON.stringify(history.slice(-100)));return true}catch{return false}}
+async function ask(phase){
+ const box=$(phase+'Answer');lock(true);box.textContent='AI 正在核对这一阶段的记录…';
+ const extra=$('extra').value.trim();
+ const reason=[trade?.note,extra].filter(Boolean).join('\n')||'请对照原始笔记，看看当时的理由有什么依据，还有什么不清楚。';
+ try{if(reason.length>1500)throw Error('买入理由和补充合计请控制在 1500 字以内');
+ const body={phase,reason};if(trade)body.decision=trade;
+ const v=await api('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ box.replaceChildren(element('h3','AI 的理解，你可以纠正它'));const explanation=element('p','');box.append(explanation);
+ const sources=new Map(v.sources.map(r=>[r.id,r]));for(const part of v.interpretation.split(/(\[[A-Z]\d+\])/)){const r=sources.get(part.slice(1,-1));if(!r||!part.startsWith('[')){explanation.append(document.createTextNode(part));continue}const b=element('button','看'+r.source);b.className='secondary source';b.onclick=()=>{const d=document.getElementById(box.id+'-'+r.id);d.open=true;d.scrollIntoView({block:'nearest'})};explanation.append(b)}
+ v.sources.forEach(r=>row(box,r));box.append(element('p',v.question));question=v.question;
+ const correction=element('details','');correction.append(element('summary','这和我的想法不一样'));const label=element('label','你当时是怎么想的？');const input=element('textarea','');label.append(input);const confirm=element('button','记下我的解释');correction.append(label,confirm);box.append(correction);confirm.onclick=()=>{if(!input.value.trim()){input.focus();return}const text=input.value.trim();const saved=storeNote('对「'+v.interpretation+'」的补充：'+text);correction.replaceWith(element('p',(saved?'已记在本机':'仅本次显示')+' · 我的解释：'+text))};if(extra)storeNote(extra);
+ }catch(err){box.textContent='这次没有生成 AI 解读。'+err.message+'。你仍可以查看原始记录，继续下一步。'}finally{lock(false)}
+}
+$('entryAI').onclick=()=>ask('entry');$('outcomeAI').onclick=()=>ask('outcome');
+$('save').onclick=()=>{const value=$('lesson').value.trim();if(!value){$('notice').textContent='先写一句想提醒自己的话。';$('lesson').focus();return}try{localStorage.setItem('review-checks',JSON.stringify([...new Set([...reminders(),value])]));localStorage.setItem('review-check-v2',value);$('notice').textContent='已保存在这个浏览器。下次录入交易时，你会看到这句话。';$('again').hidden=false}catch{$('notice').textContent='浏览器没有允许保存。可以先复制这句话。'}};
+</script></body></html>
