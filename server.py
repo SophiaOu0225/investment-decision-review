@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 PAGE = Path(__file__).with_name("index.html")
 from fuyao import market_context
+from decisions import build_case
 from evidence import RECORDS, ENTRY, EXIT, select_records
 
 BOUNDARY = re.compile(r"能不能买|该不该[买卖]|建议.{0,4}[买卖]入|建议卖出|推荐.{0,3}股票|预测.{0,5}涨跌|明天.{0,4}[涨跌]|保证.{0,4}收益|稳赚|一定会[涨跌]|现在.{0,3}(买入|卖出)|should i (buy|sell)", re.I)
@@ -41,13 +42,20 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(404, {"error": "地址不存在"})
 
     def do_POST(self):
-        if self.path != "/api/review":
+        if self.path not in ("/api/review", "/api/decision"):
             return self.respond(404, {"error": "地址不存在"})
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 16000:
                 raise ValueError()
             body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError()
+            if self.path == "/api/decision":
+                try:
+                    return self.respond(200, build_case(body))
+                except ValueError as exc:
+                    return self.respond(400, {"error": str(exc)})
             reason = body["reason"]
             phase = body.get("phase", "outcome")
             if phase not in ("entry", "outcome"):
@@ -61,7 +69,19 @@ class Handler(BaseHTTPRequestHandler):
         key = os.getenv("AI_API_KEY")
         if not key:
             return self.respond(503, {"error": "服务端尚未配置模型密钥"})
-        instruction, evidence, issues = phase_context(phase)
+        if "decision" in body:
+            try:
+                case = build_case(body["decision"])
+            except ValueError as exc:
+                return self.respond(400, {"error": str(exc)})
+            evidence, issues = select_records(case["records"], case["entry"] if phase == "entry" else case["exit"])
+            instruction = ("复盘历史交易。用户理由是事后回忆，未经事前笔记验证。只用本阶段证据；"
+                           "成交不能证明动机；无行情不得推断走势，无公告不得推断业绩。"
+                           "区分推断与事实，不诊断心理，不建议交易或预测。返回JSON字符串字段"
+                           " interpretation 和 question。每条事实引用相应的[编号]。question为中性开放问题。"
+                           + case["market_status"])
+        else:
+            instruction, evidence, issues = phase_context(phase)
         if issues:
             return self.respond(422, {"error":"证据不足：" + "、".join(issues)})
         payload = {"model": "gemini-3.1-flash-lite",

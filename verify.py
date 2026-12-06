@@ -64,4 +64,36 @@ class Review(unittest.TestCase):
         self.assertEqual(request(failure=TimeoutError())[0],502)
         self.assertEqual(request(failure=HTTPError("",429,"",{},None))[0],502)
 
+class PersonalDecision(unittest.TestCase):
+    def setUp(self):
+        self.form = dict(symbol="000001.SZ", entry="2025-03-10T10:00", exit="2025-03-24T10:00",
+                         quantity="100", buy="11", sell="11.55", note="希望核对当时的说法", simulate_failure=True)
+
+    def test_failure_demo_and_pnl(self):
+        from decisions import build_case
+        case = build_case(self.form)
+        self.assertIn("获取失败", case["market_status"])
+        self.assertEqual(case["pnl"], "55.00")
+        self.assertEqual(case["pct"], "5.00%")
+        self.assertEqual([r["id"] for r in case["records"]], ["E02", "E04"])
+
+    def test_invalid_trade(self):
+        from decisions import build_case
+        for change in ({"symbol":"foo"}, {"sell":"0"}, {"quantity":"1.5"}, {"exit":self.form["entry"]}):
+            with self.assertRaises(ValueError):
+                build_case(dict(self.form, **change))
+
+    def test_real_response_format(self):
+        from decisions import build_case, stock_bars, millis
+        bar=dict(date_ms=millis("2025-03-10"),open_price=11,low_price=10,high_price=12,close_price=11)
+        wire={"code":0,"data":{"item":[bar]}}
+        stock_bars.cache_clear()
+        self.addCleanup(stock_bars.cache_clear)
+        with patch.dict(os.environ, FUYAO_API_KEY="test"), patch("decisions.urlopen",return_value=io.BytesIO(json.dumps(wire).encode())):
+            case=build_case(dict(self.form,simulate_failure=False))
+        entry,_=select_records(case["records"],case["entry"])
+        outcome,_=select_records(case["records"],case["exit"])
+        self.assertNotIn("M20250310",entry)
+        self.assertIn("open_price=11",outcome["M20250310"]["raw"])
+
 if __name__=="__main__": unittest.main(verbosity=2)
