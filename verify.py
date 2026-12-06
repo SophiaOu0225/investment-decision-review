@@ -23,12 +23,29 @@ def request(reason="希望核对收入", phase="entry", answer=None, failure=Non
     return out[0]
 
 class Review(unittest.TestCase):
+    def setUp(self):
+        # Build tests must never fetch live prices, even with production keys set.
+        market = patch("server.market_context", return_value=([], "离线测试"))
+        self.market = market.start()
+        self.addCleanup(market.stop)
+
     def test_phases(self):
         for phase in ("entry","outcome"):
             status, data = request(phase=phase)
             self.assertEqual(status,200); self.assertEqual(data["sources"][0]["id"],"E01")
     def test_cutoff(self):
         self.assertEqual(set(phase_context("entry")[1]),{"E01","N01","E02"})
+    def test_cutoff_with_market(self):
+        bars = [dict(RECORDS[0], id="M202503" + day,
+                     available_at=f"2025-03-{day}T15:00:00+08:00")
+                for day in ("07", "10")]
+        self.market.return_value = bars, "测试行情"
+        self.assertEqual(set(phase_context("entry")[1]),
+                         {"E01", "N01", "E02", "M20250307"})
+        outcome = phase_context("outcome")[1]
+        self.assertIn("M20250307", outcome)
+        self.assertIn("M20250310", outcome)
+
     def test_quality(self):
         for change in ({"available_at":""},{"status":"过期"},{"raw":""}):
             valid, errors=select_records([dict(RECORDS[0],**change)],ENTRY)
