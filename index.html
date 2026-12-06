@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>回到决策时 · 投资决策复盘</title>
+<style>*{box-sizing:border-box}body{max-width:900px;margin:auto;padding:32px 18px;background:#f5f4ee;color:#18372f;font:16px/1.65 system-ui}header{border-bottom:2px solid #275649}h1{font: bold 42px serif;margin:.25em 0}section,article{padding:18px;border-radius:12px;background:#fffefa;margin:14px 0;border:1px solid #ced8cf}article{background:#f6f8f4}button,summary{cursor:pointer}button{font:inherit;padding:8px 14px;border:1px solid #306653;border-radius:8px;background:#205740;color:white;margin:6px 8px 6px 0}button:disabled{opacity:.55}textarea{width:100%;font:inherit;padding:8px}small,footer{color:#53665d}details{margin:7px 0}hr{border:0;border-top:2px dashed #976529}p{white-space:pre-wrap}.tag{font-weight:bold;color:#704911}output{display:block}</style>
+<header><small>投资决策复盘 · 构造交易 · 扶摇市场背景</small><h1>回到决策时</h1><p>示例科技 DEMO001 · 一笔已结束的交易</p><button id="load">体验示例交易</button><output id="status" role="status"></output></header>
+<main hidden id="work"><section><h2>决策时间线</h2><div id="timeline"></div><button id="toggle">查看事后信息</button></section>
+<section><h2>复盘时补充的想法</h2><p>交易前笔记已保留在时间线上。此处的补记以当前时间记录，只供回顾。</p><div id="prior"></div><textarea id="reason" rows="3" maxlength="1500" placeholder="可直接粘贴想核对的想法，或使用示例"></textarea><button id="review">确认补记并复盘</button><output id="stamp"></output></section>
+<section id="report" hidden><h2>复盘结果</h2><div id="facts"></div><div id="analysis" aria-live="polite"></div><h3>下次决策前的检查项</h3><textarea id="lesson" rows="2"></textarea><button id="save">保存到下次检查清单</button><output id="notice"></output></section></main>
+<footer>仅用于历史决策学习。模拟记录区间为 2025 年 3 月 7–24 日，北京时间。价格单位为人民币元/股，行情为未复权收盘价，单次往返收益不计费用、税费及分红。财务数据缺失；个股行情和公司公告为示例；上证指数历史日线单独来自扶摇。</footer>
+<script>
+const $=id=>document.getElementById(id);
+let data, later=false;
+function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function details(parent,summary,text){const d=node('details','');d.append(node('summary',summary),node('p',text));parent.append(d)}
+function date(s){return s.slice(5,16).replace('T',' ')}
+function evidence(parent,r){details(parent,r.id+' · '+date(r.available_at)+' · '+r.source,r.raw+'\n来源：构造案例 / '+r.source+'；'+r.unit+'；'+r.basis)}
+function timeline(){const t=$('timeline');t.replaceChildren(node('strong','当时可知'));let divided=false;
+ for(const r of data.records.filter(r=>!r.id.startsWith("M"))){if(r.available_at>data.entry){if(!later)continue;if(!divided){t.append(node('hr',''),node('strong','事后信息 · 买入后才可知'));divided=true}} evidence(t,r)}
+ if(!divided)t.append(node('hr',''));
+ const bars=data.records.filter(r=>r.id.startsWith('M') && (later || r.available_at<=data.entry));
+ if(bars.length){const group=node('details','');group.append(node('summary','查看同期市场表现 · 上证指数'));for(const bar of bars)evidence(group,bar);t.append(group)}
+ $('toggle').textContent=later?'回到买入时':'查看事后信息'}
+function restore(){try{return localStorage.getItem('review-check-v2')||''}catch{return ''}}
+function prior(){const value=restore();$('prior').textContent=value?'此前保存的检查项 · '+value:''}
+$('load').onclick=async()=>{try{const r=await fetch('/api/case');if(!r.ok)throw Error();data=await r.json();$('work').hidden=false;$('load').hidden=true;$('status').textContent=data.market_status || '扶摇接口尚未加载。';$('reason').value='我想核对，新产品交付能否支持收入增长的判断。';timeline();prior()}catch{$('status').textContent='示例接口暂不可用，请确认已启动复查版服务。'}};
+$('toggle').onclick=()=>{later=!later;timeline();if(!later)$('report').hidden=true};
+function appendSnapshot(text){const at=new Date().toISOString();try{const rows=JSON.parse(localStorage.getItem('review-notes-v2')||'[]');rows.push({at,text});localStorage.setItem('review-notes-v2',JSON.stringify(rows.slice(-100)));return '补记已存于本机 · '+new Date(at).toLocaleString()}catch{return '补记仅本次有效 · '+at}}
+$('review').onclick=async()=>{const reason=$('reason').value.trim();if(!reason){$('stamp').textContent='请补充希望核对的内容。';return}
+ $('stamp').textContent=appendSnapshot(reason);$('review').disabled=true;$('reason').disabled=true;$('toggle').disabled=true;later=true;timeline();$('report').hidden=false;$('analysis').replaceChildren();$('facts').replaceChildren();$('lesson').value='下次决策前，我将用哪项可核对的数据验证预期？';
+ details($('facts'),'已确认事实 · 单笔收益 −6%，亏损 600 元','E02 买入100股，单价100元；E04 卖出100股，单价94元。盈亏=(94−100)×100；收益率=(94−100)/100。模拟成交口径，不计税费及分红。');
+ details($('facts'),'不确定因素 · 收入改善尚未验证','E01 与 E03 仅披露交付进展，两次均未给出金额。财务数据缺失，无法验证收入变化；单笔交易也不足以确定稳定行为偏差。');
+ try{for(const [phase,title] of [['entry','当时的依据充分吗？'],['outcome','事后发生了什么变化？']]){
+ const a=node('article','');a.append(node('h3',title));$('analysis').append(a);const msg=node('p','正在分析此阶段证据…');a.append(msg);
+ try{const response=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phase,reason}),signal:AbortSignal.timeout(65000)});const v=await response.json();if(!response.ok)throw Error(v.error||'接口异常');
+ if(!Array.isArray(v.sources)||!v.sources.length)throw Error('缺少可核对的证据');msg.textContent='可能解释 · 待确认\n'+v.interpretation;for(const r of v.sources)evidence(a,r);a.append(node('p','追问 · '+v.question));$('lesson').value=v.question;
+ const b=node('button','不同意，补充我的解释');a.append(b);b.onclick=()=>{b.disabled=true;const input=node('textarea','');input.placeholder='写下你的修正';const ok=node('button','确认修正');a.append(input,ok);ok.onclick=()=>{if(!input.value.trim())return;const text=input.value.trim();a.append(node('p','用户修正 · '+text),node('small',appendSnapshot('修正「'+v.interpretation+'」：'+text)));input.remove();ok.remove()}};
+ }catch(e){msg.textContent='本阶段解读未生成 · '+e.message}}}
+ finally{$('review').disabled=false;$('reason').disabled=false;$('toggle').disabled=false}};
+$('save').onclick=()=>{const value=$('lesson').value.trim();if(!value)return;try{localStorage.setItem('review-check-v2',value);$('notice').textContent='已保存，下次打开此案例会自动带出。';prior()}catch{$('notice').textContent='浏览器未允许保存。'}};
+</script></html>
